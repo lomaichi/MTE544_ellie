@@ -8,6 +8,9 @@ M_PI=3.1415926535
 
 P=0; PD=1; PI=2; PID=3
 
+MAX_LINEAR_VEL=1.5
+MAX_ANGULAR_VEL=3.0
+
 class controller:
     
     
@@ -15,12 +18,12 @@ class controller:
     def __init__(self, klp=0.2, klv=0.2, kli=0.2, kap=0.2, kav=0.2, kai=0.2):
         
         # TODO Part 5 and 6: Modify the below lines to test your PD, PI, and PID controller
-        self.PID_linear=PID_ctrl(P, klp, klv, kli, filename_="linear.csv")
-        self.PID_angular=PID_ctrl(P, kap, kav, kai, filename_="angular.csv")
+        self.PID_linear=PID_ctrl(PD, klp, klv, kli, filename_="linear.csv")
+        self.PID_angular=PID_ctrl(PD, kap, kav, kai, filename_="angular.csv")
 
     
     def vel_request(self, pose, goal, status):
-        
+
         e_lin=calculate_linear_error(pose, goal)
         e_ang=calculate_angular_error(pose, goal)
 
@@ -30,8 +33,8 @@ class controller:
         
         # TODO Part 4: Add saturation limits for the robot linear and angular velocity
 
-        linear_vel = ... if linear_vel > 1.0 else linear_vel
-        angular_vel= ... if angular_vel > 1.0 else angular_vel
+        linear_vel = MAX_LINEAR_VEL if linear_vel > MAX_LINEAR_VEL else linear_vel
+        angular_vel= MAX_ANGULAR_VEL if angular_vel > MAX_ANGULAR_VEL else angular_vel
         
         return linear_vel, angular_vel
     
@@ -57,8 +60,8 @@ class trajectoryController(controller):
 
         # TODO Part 5: Add saturation limits for the robot linear and angular velocity
 
-        linear_vel = ... if linear_vel > ... else linear_vel
-        angular_vel= ... if angular_vel > ... else angular_vel
+        linear_vel = MAX_LINEAR_VEL if linear_vel > MAX_LINEAR_VEL else linear_vel
+        angular_vel= MAX_ANGULAR_VEL if angular_vel > MAX_ANGULAR_VEL else angular_vel
         
         return linear_vel, angular_vel
 
@@ -72,3 +75,4 @@ class trajectoryController(controller):
         closestIndex=np.argmin(distanceSquared)
 
         return listGoals[ min(closestIndex + 3, len(listGoals) - 1) ]
+        # +3 is just a lookahead constant

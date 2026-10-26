@@ -1,4 +1,5 @@
 from math import atan2, asin, sqrt
+import numpy as np
 
 M_PI=3.1415926535
 
@@ -89,7 +90,10 @@ def euler_from_quaternion(quat):
     Convert quaternion (w in last place) to euler roll, pitch, yaw.
     quat = [x, y, z, w]
     """
-
+    x, y, z, w = quat.x, quat.y, quat.z, quat.w
+    roll = atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    pitch = asin(2.0 * (w * y - z * x))
+    yaw = atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
     # just unpack yaw
     return yaw
 
@@ -100,7 +104,12 @@ def calculate_linear_error(current_pose, goal_pose):
     # Compute the linear error in x and y
     # Remember that current_pose = [x,y, theta, time stamp] and goal_pose = [x,y]
     # Remember to use the Euclidean distance to calculate the error.
-    error_linear= ...
+    # print("current_pose:", type(current_pose), current_pose)
+    # print("goal_pose:", type(goal_pose), goal_pose) #this can be a tuple
+    current_pose = np.array(current_pose[0:2])  # Extract x and y from current_pose
+    goal_pose = np.array(goal_pose[0:2])  # Extract x and y
+    print("current goal:", goal_pose)
+    error_linear= np.sqrt(np.sum((current_pose- goal_pose)**2))
 
     return error_linear
 
@@ -112,9 +121,15 @@ def calculate_angular_error(current_pose, goal_pose):
     # Use atan2 to find the desired orientation
     # Remember that this function returns the difference in orientation between where the robot currently faces and where it should face to reach the goal
 
-    error_angular = ...
+    desired_orientation = atan2(goal_pose[1] - current_pose[1], goal_pose[0] - current_pose[0])
+    error_angular = desired_orientation - current_pose[2]
 
     # Remember to handle the cases where the angular error might exceed the range [-π, π]
+
+    if error_angular > np.pi:
+        error_angular -= 2 * np.pi
+    elif error_angular < -np.pi:
+        error_angular += 2 * np.pi
 
     ...
     
