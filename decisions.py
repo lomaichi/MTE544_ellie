@@ -17,6 +17,9 @@ from planner import TRAJECTORY_PLANNER, POINT_PLANNER, SPIRAL_4TUNE, planner
 from controller import controller, trajectoryController
 
 
+LOCALIZATION_TYPE=kalmanFilter
+# LOCALIZATION_TYPE=rawSensors
+
 class decision_maker(Node):
     
     
@@ -26,14 +29,18 @@ class decision_maker(Node):
 
         self.publisher=self.create_publisher(publisher_msg, publishing_topic, qos_profile=qos_publisher)
         
-        
+        # to get dt for localization (dictates localization update rate)
         publishing_period=1/rate
 
         self.reachThreshold=0.01
 
 
         # TODO Part 3: use the Kalman Filter
-        self.localizer=localization(...)
+        self.localizer=localization(type=LOCALIZATION_TYPE, dt=publishing_period)
+        # in all the subsequent steps, self.localizer.getPose() will return the pose estimate either
+        # from the Kalman Filter (fused_callback)
+        # or from rawSensor (odom_callback)
+        # no need to extract self.pose here
         
         if motion_type==POINT_PLANNER:
             self.controller=controller(klp=0.2, klv=0.5, kap=0.8, kav=0.6)      

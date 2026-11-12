@@ -22,6 +22,7 @@ import message_filters
 rawSensors=0
 kalmanFilter=1
 odom_qos=QoSProfile(reliability=2, durability=2, history=1, depth=10)
+imu_qos=QoSProfile(reliability=2, durability=2, history=1, depth=10)
 
 class localization(Node):
     
@@ -29,7 +30,7 @@ class localization(Node):
 
         super().__init__("localizer")
 
-        elf.loc_logger=Logger( loggerName , loggerHeaders)
+        self.loc_logger=Logger( loggerName , loggerHeaders)
         self.pose=None
         
         if type==rawSensors:
@@ -47,19 +48,20 @@ class localization(Node):
         
         # TODO Part 3: Set up the quantities for the EKF (hint: you will need the functions for the states and measurements)
         
-        x= ...
+        x= np.array([0, 0, 0, 0, 0, 0]) #initial state; must be 6x1 (x, y, th, w, v, vdot); 
+                                        #same dimension as in kalman filter
         
-        Q= ...
-
-        R= ...
+        Q= 0.1*np.eye(6) #arbitrary initial value; 6x6 because state x is 6x1
+ 
+        R= 0.6*np.eye(4) #arbitrary initial value; be 4x4 because measurement z is 4x1 (v, w, ax, ay)
         
-        P= ... # initial covariance
+        P= 0.2*np.eye(6) # initial covariance; 6x6 because state x is 6x1
         
         self.kf=kalman_filter(P,Q,R, x, dt)
         
         # TODO Part 3: Use the odometry and IMU data for the EKF
-        self.odom_sub=message_filters.Subscriber(...)
-        self.imu_sub=message_filters.Subscriber(...)
+        self.odom_sub=message_filters.Subscriber(self, "/odom", odom, qos_profile=odom_qos)
+        self.imu_sub=message_filters.Subscriber(self, "/imu", Imu, qos_profile=imu_qos)
         
         time_syncher=message_filters.ApproximateTimeSynchronizer([self.odom_sub, self.imu_sub], queue_size=10, slop=0.1)
         time_syncher.registerCallback(self.fusion_callback)
@@ -71,16 +73,24 @@ class localization(Node):
         # your measurements are the linear velocity and angular velocity from odom msg
         # and linear acceleration in x and y from the imu msg
         # the kalman filter should do a proper integration to provide x,y and filter ax,ay
-        z=...
+        v=odom_msg.twist.twist.linear.x
+        w=odom_msg.twist.twist.angular.z
+        ax=imu_msg.linear_acceleration.x
+        ay=imu_msg.linear_acceleration.y
+        z= np.array([v, w, ax, ay])
         
         # Implement the two steps for estimation
-        ...
+        self.kf.predict()
+        self.kf.update(z)
         
         # Get the estimate
         xhat=self.kf.get_states()
 
         # Update the pose estimate to be returned by getPose
-        self.pose=np.array(...)
+        self.pose=np.array([xhat[0], xhat[1], xhat[2]],odom_msg.header.stamp) 
+                                      #self.pose should only consist of x, y, th; because that's the output of odom
+                                      #not the same as in the kalman filter (which has 6 states)
+                                      #add the stamp too to retain original structure
 
         # TODO Part 4: log your data
         self.loc_logger.log_values(...)
