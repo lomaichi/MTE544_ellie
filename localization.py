@@ -23,6 +23,8 @@ rawSensors=0
 kalmanFilter=1
 odom_qos=QoSProfile(reliability=2, durability=2, history=1, depth=10)
 imu_qos=QoSProfile(reliability=2, durability=2, history=1, depth=10)
+# loggerHeaders_loc=["imu_ax", "imu_ay", "kf_ax", "kf_ay","kf_vx","kf_w","kf_x", "kf_y","stamp"]
+# loggerHeaders_odom=["imu_ax", "imu_ay", "kf_ax", "kf_ay","kf_vx","kf_w","kf_x", "kf_y","stamp"]
 
 class localization(Node):
     
@@ -31,6 +33,7 @@ class localization(Node):
         super().__init__("localizer")
 
         self.loc_logger=Logger( loggerName , loggerHeaders)
+        self.odom_logger=Logger("odom.csv", loggerHeaders)
         self.pose=None
         
         if type==rawSensors:
@@ -53,15 +56,16 @@ class localization(Node):
         
         Q= 0.1*np.eye(6) #arbitrary initial value; 6x6 because state x is 6x1
  
-        R= 0.6*np.eye(4) #arbitrary initial value; be 4x4 because measurement z is 4x1 (v, w, ax, ay)
+        # R= 0.4*np.eye(4) #arbitrary initial value; be 4x4 because measurement z is 4x1 (v, w, ax, ay)
+        R= np.diag([0.1, 0.1, 0.6, 0.7]) # same as above but with different values for each measurement
         
         P= 0.2*np.eye(6) # initial covariance; 6x6 because state x is 6x1
         
         self.kf=kalman_filter(P,Q,R, x, dt)
         
         # TODO Part 3: Use the odometry and IMU data for the EKF
-        self.odom_sub=message_filters.Subscriber(self, "/odom", odom, qos_profile=odom_qos)
-        self.imu_sub=message_filters.Subscriber(self, "/imu", Imu, qos_profile=imu_qos)
+        self.odom_sub=message_filters.Subscriber(self, odom, "/odom", qos_profile=odom_qos)
+        self.imu_sub=message_filters.Subscriber(self, Imu, "/imu", qos_profile=imu_qos)
         
         time_syncher=message_filters.ApproximateTimeSynchronizer([self.odom_sub, self.imu_sub], queue_size=10, slop=0.1)
         time_syncher.registerCallback(self.fusion_callback)
@@ -87,13 +91,19 @@ class localization(Node):
         xhat=self.kf.get_states()
 
         # Update the pose estimate to be returned by getPose
-        self.pose=np.array([xhat[0], xhat[1], xhat[2]],odom_msg.header.stamp) 
+        self.pose=[xhat[0], xhat[1], xhat[2], odom_msg.header.stamp]
                                       #self.pose should only consist of x, y, th; because that's the output of odom
                                       #not the same as in the kalman filter (which has 6 states)
                                       #add the stamp too to retain original structure
 
         # TODO Part 4: log your data
-        self.loc_logger.log_values(...)
+        # headers: imu_ax, imu_ay, kf_ax, kf_ay, kf_vx, kf_w, kf_x, kf_y, stamp
+        # state xhat = (x, y, th, w, v, vdot); kf_ax = vdot, kf_ay = v*w
+        self.loc_logger.log_values([ax, ay, xhat[5], xhat[4]*xhat[3], xhat[4], xhat[3],
+                                    xhat[0], xhat[1], Time.from_msg(odom_msg.header.stamp).nanoseconds])
+
+        self.odom_logger.log_values([ax, ay, ax, ay, v, w, odom_msg.pose.pose.position.x, 
+                                     odom_msg.pose.pose.position.y, Time.from_msg(odom_msg.header.stamp).nanoseconds])
       
     def odom_callback(self, pose_msg):
         
@@ -101,6 +111,10 @@ class localization(Node):
                     pose_msg.pose.pose.position.y,
                     euler_from_quaternion(pose_msg.pose.pose.orientation),
                     pose_msg.header.stamp]
+
+        self.loc_logger.log_values([0, 0, 0, 0, pose_msg.twist.twist.linear.x, pose_msg.twist.twist.angular.z,
+                                    pose_msg.pose.pose.position.x, pose_msg.pose.pose.position.y,
+                                    Time.from_msg(pose_msg.header.stamp).nanoseconds])
 
     # Return the estimated pose
     def getPose(self):
