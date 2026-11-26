@@ -20,7 +20,6 @@ class kalman_filter:
     def predict(self):
 
         self.A = self.jacobian_A()
-        self.C = self.jacobian_H()
 
         # this is the predicted state (gaussian mean); \bar{bel}
         self.motion_model()
@@ -31,6 +30,8 @@ class kalman_filter:
     # TODO Part 3: Calculate the Kalman gain and correct your estimates
     def update(self, z):
 
+        self.C = self.jacobian_H()
+        
         kalman_gain= np.dot(np.dot(self.P, self.C.T), np.linalg.inv(np.dot(np.dot(self.C, self.P), self.C.T) + self.R))
 
         # this is the updated belief (gaussian mean); bel
@@ -76,8 +77,8 @@ class kalman_filter:
         # A is the motion model transition matrix
         return np.array([
             #x, y,               th, w,             v, vdot
-            [1, 0,           -v*np.sin(th), 0,   np.cos(th)*dt,  0],
-            [0, 1,            v*np.cos(th), 0,   np.sin(th)*dt,  0],
+            [1, 0,           -v*np.sin(th)*dt, 0,   np.cos(th)*dt,  0],
+            [0, 1,            v*np.cos(th)*dt , 0,   np.sin(th)*dt,  0],
             [0, 0,                1, dt,           0,  0],
             [0, 0,                0, 1,            0,  0],
             [0, 0,                0, 0,            1,  dt],
